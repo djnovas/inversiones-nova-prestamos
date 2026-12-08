@@ -2163,7 +2163,7 @@
         var pdfBlob = new Blob([bytes], { type: "application/pdf" });
         return pdfBlob;
       }
-      // Comparte un PDF ya generado con un título claro (ej.: el recibo): si el teléfono
+      // Comparte un PDF ya generado con un título claro (ej.: el recibo o el estado de cuenta): si el teléfono
       // permite compartir archivos, se abre la hoja de compartir con el archivo ya
       // nombrado; si no, o si el compartir falla, se descarga el PDF con ese mismo nombre.
       // IMPORTANTE: además del título y el archivo hay que enviar el campo "text" con
@@ -2174,7 +2174,7 @@
       // Devuelve una promesa que resuelve true si el documento salió (compartido o
       // descargado) y false si el usuario canceló la hoja de compartir, para que la
       // vista previa del recibo sepa si debe cerrarse o quedarse abierta.
-      function sharePdfBlob(pdfBlob, filename, shareTitle) {
+      function sharePdfBlob(pdfBlob, filename, shareTitle, docLabel) {
         if (shareTitle && navigator.share && window.File) {
           var shareFile = null;
           try { shareFile = new File([pdfBlob], filename, { type: "application/pdf" }); } catch (e) { shareFile = null; }
@@ -2185,12 +2185,12 @@
             if (canShareFile) {
               try {
                 return navigator.share(shareData).then(function () {
-                  toast("Recibo compartido.");
+                  toast((docLabel || "Recibo") + " compartido.");
                   return true;
                 }).catch(function (err) {
                   if (err && err.name === "AbortError") return false; // el usuario canceló el compartir
                   downloadBlob(pdfBlob, filename);
-                  toast("Recibo PDF descargado.");
+                  toast((docLabel || "Recibo") + " PDF descargado.");
                   return true;
                 });
               } catch (e) {
@@ -2202,12 +2202,12 @@
           }
         }
         downloadBlob(pdfBlob, filename);
-        if (shareTitle) toast("Recibo PDF descargado.");
+        if (shareTitle) toast((docLabel || "Recibo") + " PDF descargado.");
         return Promise.resolve(true);
       }
-      function downloadPdfLines(L, filename, headerLabel, shareTitle) {
+      function downloadPdfLines(L, filename, headerLabel, shareTitle, docLabel) {
         var pdfBlob = buildPdfBlob(L, headerLabel);
-        if (shareTitle) { sharePdfBlob(pdfBlob, filename, shareTitle); return; }
+        if (shareTitle) { sharePdfBlob(pdfBlob, filename, shareTitle, docLabel); return; }
         downloadBlob(pdfBlob, filename);
       }
       function exportPdf() {
@@ -2460,8 +2460,10 @@
       }
       function exportLoanReport(loan) {
         var c = clientById(loan.clientId);
-        downloadPdfLines(loanReportLines(loan), "reporte-prestamo-" + fileSlug(c ? c.name : "cliente") + "-" + todayISO() + ".pdf", "Inversiones Nova R & L - Estado de cuenta");
-        toast("Reporte del préstamo descargado.");
+        // Igual que el recibo: se comparte el archivo PDF con su título como texto,
+        // para que WhatsApp reciba el documento y no el enlace de la app.
+        var titulo = "Estado de cuenta - " + (c ? c.name : "Cliente");
+        downloadPdfLines(loanReportLines(loan), "reporte-prestamo-" + fileSlug(c ? c.name : "cliente") + "-" + todayISO() + ".pdf", "Inversiones Nova R & L - Estado de cuenta", titulo, "Estado de cuenta");
       }
 
       /* ============ Reporte mensual de ganancias (PDF) ============ */
